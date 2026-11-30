@@ -1,0 +1,14 @@
+node_modules
+dist
+lib
+lib-dts
+lib-commonjs
+lib-esm
+jest-output
+release
+solution
+temp
+*.sppkg
+.heft
+# generated from ../js, ../css and ../vendor by `npm run assets`
+src/webparts/pmrCentral/app.generated.js

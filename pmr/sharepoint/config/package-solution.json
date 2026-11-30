@@ -1,0 +1,36 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/spfx-build/package-solution.schema.json",
+  "solution": {
+    "name": "PMR Central",
+    "id": "7465e3dd-3946-45ac-8019-dede95cf03e4",
+    "version": "1.0.0.0",
+    "includeClientSideAssets": true,
+    "skipFeatureDeployment": false,
+    "isDomainIsolated": false,
+    "developer": {
+      "name": "",
+      "websiteUrl": "",
+      "privacyUrl": "",
+      "termsOfUseUrl": "",
+      "mpnId": "Undefined-1.24.2"
+    },
+    "metadata": {
+      "shortDescription": { "default": "Monthly Program Review workspace" },
+      "longDescription": { "default": "Monthly Program Review workspace: owners update their sections once, status and the review deck are generated. Data is stored in SharePoint lists on the site where the web part is added." },
+      "screenshotPaths": [],
+      "videoUrl": "",
+      "categories": []
+    },
+    "features": [
+      {
+        "title": "PMR Central web part",
+        "description": "Makes the PMR Central web part available on the site.",
+        "id": "c7018128-1101-412b-958b-f267fe9c831c",
+        "version": "1.0.0.0"
+      }
+    ]
+  },
+  "paths": {
+    "zippedPackage": "solution/pmr-central.sppkg"
+  }
+}
