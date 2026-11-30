@@ -10,14 +10,28 @@
 
   // P.COMPANY (optional, from a git-ignored data/*.local.js) replaces the demo data with a real dataset
   const key = () => KEY + (P.COMPANY ? '.' + P.COMPANY.id : ''), fresh = () => (P.COMPANY ? P.COMPANY.build() : P.seed());
-  P.save = function () { try { const s = ls(); if (s) s.setItem(key(), JSON.stringify({ db: P.db, user: P.userId })); } catch (e) { /* storage unavailable: session only */ } };
-  P.load = function () {
-    let raw = null;
-    try { const s = ls(); raw = s && s.getItem(key()); } catch (e) { raw = null; }
-    if (raw) { try { const o = JSON.parse(raw); if (o.db && o.db.v === 1) { P.db = o.db; P.userId = o.user || 'me'; return; } } catch (e) { /* fall through to seed */ } }
-    fresh(); P.userId = 'me'; P.save();
+  // Storage is pluggable. The default keeps one JSON document in this browser. backend-sp.js
+  // replaces it with SharePoint Lists when the page runs inside SharePoint (shared, multi-user).
+  P.backend = {
+    name: 'local', shared: false,
+    save() { try { const s = ls(); if (s) s.setItem(key(), JSON.stringify({ db: P.db, user: P.userId })); } catch (e) { /* storage unavailable: session only */ } },
+    load() {
+      let raw = null;
+      try { const s = ls(); raw = s && s.getItem(key()); } catch (e) { raw = null; }
+      if (raw) { try { const o = JSON.parse(raw); if (o.db && o.db.v === 1) { P.db = o.db; P.userId = o.user || 'me'; return Promise.resolve(); } } catch (e) { /* fall through to seed */ } }
+      fresh(); P.userId = 'me'; this.save();
+      return Promise.resolve();
+    },
   };
+  P.save = () => P.backend.save();
+  P.load = () => P.backend.load();
   P.reset = function () { fresh(); P.userId = 'me'; P.save(); };
+  P.exportData = () => JSON.stringify(P.db, null, 1);
+  P.importData = function (text) {
+    let db; try { db = JSON.parse(text); } catch (e) { return { ok: false, msg: 'That file is not valid JSON.' }; }
+    if (!db || db.v !== 1 || !Array.isArray(db.programs) || !Array.isArray(db.periods) || !db.entries) return { ok: false, msg: 'That file is not a PMR Central data export.' };
+    return { ok: true, db };
+  };
   P.user = () => P.person(P.userId);
   const log = (text) => P.db.audit.unshift({ at: new Date().toISOString(), by: P.userId, text });
   const notify = (to, text) => P.db.notices.unshift({ at: new Date().toISOString(), to, text });
@@ -123,7 +137,7 @@
     done('Reopened ' + pname(prog, key));
     return { ok: true };
   };
-  P.attach = function (pid, prog, key, file) { const e = P.entry(pid, prog, key); (e.attachments = e.attachments || []).push({ name: file.name, size: file.size, by: P.userId, at: u.today() }); done('Attached ' + file.name + ' to ' + pname(prog, key)); };
+  P.attach = function (pid, prog, key, file, url) { const e = P.entry(pid, prog, key); (e.attachments = e.attachments || []).push({ name: file.name, size: file.size, by: P.userId, at: u.today(), url: url || null }); done('Attached ' + file.name + ' to ' + pname(prog, key)); };
   P.detach = function (pid, prog, key, i) { P.entry(pid, prog, key).attachments.splice(i, 1); done(); };
 
   // Reminders: one message per owner listing everything still outstanding.
@@ -134,6 +148,37 @@
     const n = Object.keys(by).length;
     done(n ? 'Sent reminders to ' + n + ' contributor' + (n > 1 ? 's' : '') : null);
     return n;
+  };
+  // ---------------------------------------------------------------- setup: people, ownership, programs
+  P.FUNCTIONS = ['Program Management Office', 'Program Management', 'Finance', 'Operations', 'Quality', 'Supply Chain', 'Engineering', 'Leadership'];
+  P.savePeople = function (rows) {
+    if (P.user().role !== 'Admin') return { ok: false, msg: 'Only the PMO lead can change people.' };
+    if (rows.some((r) => !r.name)) return { ok: false, msg: 'Every person needs a name.' };
+    const emails = rows.map((r) => (r.email || '').toLowerCase()).filter(Boolean);
+    if (new Set(emails).size !== emails.length) return { ok: false, msg: 'Two people have the same email address.' };
+    if (!rows.some((r) => r.role === 'Admin')) return { ok: false, msg: 'Keep at least one PMO lead.' };
+    P.db.people = rows.map((r) => Object.assign({}, P.db.people.find((p) => p.id === r.id) || {}, r, { id: r.id || u.uid('p') }));
+    done('Updated people and roles');
+    return { ok: true };
+  };
+  P.saveOwners = function (map) {
+    if (P.user().role !== 'Admin') return { ok: false, msg: 'Only the PMO lead can change ownership.' };
+    P.db.programs.forEach((p) => { const m = map[p.id]; if (m) { p.pm = m.pm; Object.assign(p.owners, m.owners); } });
+    P.db.programs = P.db.programs.slice(); done('Updated section ownership');
+    return { ok: true };
+  };
+  P.addProgram = function (o) {
+    if (P.user().role !== 'Admin') return { ok: false, msg: 'Only the PMO lead can add programs.' };
+    if (!o.name || !o.short) return { ok: false, msg: 'Name and short name are required.' };
+    const id = u.uid('g').replace('-', ''), owners = {};
+    P.SECTIONS.forEach((s) => (owners[s.key] = o.pm));
+    P.db.programs.push({ id, name: o.name, short: o.short, customer: o.customer || '', type: o.type || 'Production', pm: o.pm, owners });
+    P.db.periods.forEach((per) => { // blank sections so the program appears in every period; open periods await first input
+      P.db.entries[per.id][id] = {};
+      P.SECTIONS.forEach((sec) => { const data = {}; sec.fields.forEach((f) => (data[f.k] = f.type === 'list' ? [] : f.type === 'select' && f.k === 'healthOverride' ? 'Auto' : null)); P.db.entries[per.id][id][sec.key] = { data, status: per.status === 'published' ? 'approved' : 'not_started', by: null, at: null, attachments: [] }; });
+    });
+    done('Added program ' + o.name);
+    return { ok: true, id };
   };
   P.myNotices = () => P.db.notices.filter((n) => n.to === 'all' || n.to === P.userId).slice(0, 12);
 

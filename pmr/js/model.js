@@ -150,7 +150,8 @@
   P.worst = worst;
 
   // ------------------------------------------------------------------ lookups
-  P.person = (id) => P.db.people.find((p) => p.id === id) || { id, name: 'Unassigned', fn: '', role: 'Contributor' };
+  // P.viewer: a signed-in person who has no role assigned yet (shared mode); read-only
+  P.person = (id) => (P.viewer && id === P.viewer.id ? P.viewer : P.db.people.find((p) => p.id === id) || { id, name: 'Unassigned', fn: '', role: 'Contributor' });
   P.program = (id) => P.db.programs.find((p) => p.id === id);
   P.period = (id) => P.db.periods.find((p) => p.id === id);
   P.currentPeriod = () => P.db.periods[P.db.periods.length - 1];

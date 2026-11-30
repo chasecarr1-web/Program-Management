@@ -120,7 +120,7 @@
       return `<div class="fld"><label for="f-${f.k}">${esc(f.label)}${f.req ? ' <span class="late">*</span>' : ''}${f.help ? `<span class="help">${esc(f.help)}</span>` : ''}</label>
         <div>${P.input(f, to, { ro: !canEdit, changed: changed && !untouched && !f.m })}<div class="ref">${tag}${prev ? `<span>${u.pshort(prev)}: <b>${esc(P.fmtField(f, from))}</b></span>` : ''}${delta && !untouched ? `<span>Δ ${esc(delta)}</span>` : ''}</div></div></div>`;
     }).join('');
-    const att = (e.attachments || []).map((a, i) => `<div class="task" style="padding:6px 0"><span>📎 ${esc(a.name)} <span class="muted small">${Math.max(1, Math.round(a.size / 1024))} KB</span></span>${canEdit ? `<button class="btn sm ghost" data-act="detach" data-i="${i}">Remove</button>` : ''}</div>`).join('');
+    const att = (e.attachments || []).map((a, i) => `<div class="task" style="padding:6px 0"><span>📎 ${a.url ? `<a href="${esc(a.url)}" target="_blank" rel="noopener">${esc(a.name)}</a>` : esc(a.name)} <span class="muted small">${Math.max(1, Math.round(a.size / 1024))} KB</span></span>${canEdit ? `<button class="btn sm ghost" data-act="detach" data-i="${i}">Remove</button>` : ''}</div>`).join('');
     const reviewBar = canManage && e.status === 'submitted' ? `<div class="banner" style="background:var(--good-bg);border-color:#bfe6c5;color:var(--good-ink)"><b>Ready for your review.</b> ${e.noChange ? 'Owner confirmed no change from last month.' : nChanged + ' field' + (nChanged === 1 ? '' : 's') + ' changed from last month.'}<span style="flex:1"></span><button class="btn" data-act="return">Return to owner</button><button class="btn good" data-act="approve">✓ Approve</button></div>` : '';
     const lockBar = e.status === 'approved' ? `<div class="banner">✓ Approved${e.approvedBy ? ' by ' + H.who(e.approvedBy) : ''} and locked.${canManage ? '<span style="flex:1"></span><button class="btn sm" data-act="reopen">Reopen for changes</button>' : ''}</div>` : '';
     const retBar = e.status === 'returned' ? `<div class="banner" style="background:var(--warn-bg);border-color:#f1d68a;color:var(--warn-ink)"><b>Returned by the program manager:</b> ${esc(e.note || '')}</div>` : '';
@@ -128,7 +128,7 @@
       `<div class="form"><div class="card">${fields}
         ${canEdit ? `<div class="sticky noprint">${!sec.actuals ? '<button class="btn" data-act="nochange-here" data-tip="Carry last month forward unchanged and submit">No change since last month</button>' : ''}<span class="grow"></span><span class="muted small" id="savehint">${e.at ? 'Last saved ' + u.dshort(e.at.slice(0, 10)) : 'Nothing saved yet'}</span><button class="btn" data-act="save">Save draft</button><button class="btn pri" data-act="submit">Submit${P.program(prog).pm === P.userId || P.user().role === 'Admin' ? '' : ' to ' + esc(P.person(pg.pm).name.split(' ')[0])}</button></div>` : ''}</div>
       <div class="stack"><div class="card"><h2>Status preview <small>updates as you type</small></h2><div id="preview">${preview(prog, pid, key, e.data)}</div><div class="small muted">Status is calculated by the same rules for every program. See “How it works”.</div></div>
-        <div class="card"><h2>Supporting files</h2>${att || '<div class="muted small">No files attached.</div>'}${canEdit ? '<label class="btn sm" style="margin-top:8px">📎 Attach file<input type="file" id="attach" hidden></label><div class="small muted" style="margin-top:6px">Prototype stores the file name only. In production the file is saved to the company document library and linked here.</div>' : ''}</div>
+        <div class="card"><h2>Supporting files</h2>${att || '<div class="muted small">No files attached.</div>'}${canEdit ? '<label class="btn sm" style="margin-top:8px">📎 Attach file<input type="file" id="attach" hidden></label><div class="small muted" style="margin-top:6px">' + (P.backend.upload ? 'Files are saved to the PMR Files library on this site.' : 'Standalone copy stores the file name only. The SharePoint version saves the file to the site library and links it here.') + '</div>' : ''}</div>
         <div class="card"><h2>Who and when</h2><dl class="kv"><dt>Owner</dt><dd>${esc(owner.name)}</dd><dt>Reviewer</dt><dd>${H.who(pg.pm)}</dd><dt>Last update</dt><dd>${e.by ? H.who(e.by) + ' · ' + u.dlong(e.at.slice(0, 10)) : 'Carried forward, not yet touched'}</dd><dt>Due</dt><dd>${u.dlong(per.due)}</dd></dl></div></div></div></div>`;
   };
   const ctx = () => { const f = document.getElementById('secform'); return { prog: f.dataset.prog, key: f.dataset.key, pid: P.ui.period, data: P.readForm(f, P.SEC[f.dataset.key].fields) }; };
@@ -153,7 +153,13 @@
     document.getElementById('savehint').textContent = 'Unsaved changes';
   };
   P.onChange = function (e) {
-    if (e.target.id === 'attach' && e.target.files[0]) { const c = ctx(); P.saveSection(c.pid, c.prog, c.key, c.data, false); P.attach(c.pid, c.prog, c.key, e.target.files[0]); P.run(null, 'File attached'); }
+    if (e.target.id === 'attach' && e.target.files[0]) {
+      const c = ctx(), f = e.target.files[0];
+      P.saveSection(c.pid, c.prog, c.key, c.data, false);
+      if (!P.backend.upload) { P.attach(c.pid, c.prog, c.key, f); P.run(null, 'File attached'); return; }
+      P.toast('Uploading ' + f.name + '…');
+      P.backend.upload(c.pid + '_' + P.program(c.prog).short + '_' + P.SEC[c.key].title + '_' + f.name, f).then((r) => { P.attach(c.pid, c.prog, c.key, f, r.url); P.run(null, 'Saved to the PMR Files library'); }).catch((err) => P.toast('Upload failed: ' + err.message, true));
+    }
     else if (e.target.dataset.per) { P.setPeriod(P.ui.period, { [e.target.dataset.per]: e.target.value }); P.render(); }
     else P.onInput(e);
   };

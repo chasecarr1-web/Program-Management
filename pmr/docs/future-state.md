@@ -105,13 +105,17 @@ The prototype is single-user. Three things must be added for real multi-user use
 
 ### Two ways to build it
 
+Option A is now implemented in [`pmr/sharepoint`](../sharepoint/README.md): a SharePoint Framework web
+part with a SharePoint Lists backend (`js/backend-sp.js`). It uses Lists, site sign-in and a
+document library directly, with Power Automate for notifications. Power Apps is not required.
+
 **Option A: Microsoft 365 (recommended if the company already uses SharePoint and Teams).**
 
 | Layer | Component |
 |---|---|
 | Data | Microsoft Lists or Dataverse tables matching section 5 |
 | Sign-in and roles | Entra ID; SharePoint groups per function and per program |
-| Forms and dashboard | Power Apps, or this web application hosted as a SharePoint page calling Microsoft Graph |
+| Forms and dashboard | This web application as a SharePoint Framework web part calling the SharePoint REST API as the signed-in user |
 | Workflow and reminders | Power Automate: open period, due-date reminders, submit and return notifications in Teams or Outlook |
 | Files | SharePoint document library with retention labels |
 | Reporting | Power BI for trends; deck generation by this code in an Azure Function or by Power Automate |

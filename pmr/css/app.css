@@ -113,7 +113,7 @@ td.c, th.c { text-align: center; } td.r, th.r { text-align: right; }
 
 .matrix { display: inline-grid; grid-template-columns: 16px auto; grid-template-rows: auto 16px; gap: 2px; font-size: 10.5px; color: var(--muted); }
 .mx-y { writing-mode: vertical-rl; transform: rotate(180deg); text-align: center; } .mx-x { grid-column: 2; text-align: center; }
-.mx-grid { display: grid; grid-template-columns: 22px repeat(4, 46px); grid-auto-rows: 34px; gap: 2px; } .mx-grid div:nth-last-child(-n+5) { height: 16px; }
+.mx-grid { display: grid; grid-template-columns: 22px repeat(4, 46px); grid-auto-rows: minmax(34px, auto); gap: 2px; } .mx-grid div:nth-last-child(-n+5) { height: 16px; }
 .mx-lab { display: grid; place-items: center; font-weight: 600; }
 .mx-cell { border-radius: 4px; display: flex; flex-wrap: wrap; gap: 2px; align-items: center; justify-content: center; padding: 2px; }
 .mx-G { background: #d7f0db; } .mx-Y { background: #ffe9a8; } .mx-R { background: #f7c4c4; }
@@ -174,3 +174,4 @@ td.c, th.c { text-align: center; } td.r, th.r { text-align: right; }
   .slides { display: block; } .slide-wrap { border: 0; border-radius: 0; box-shadow: none; width: 13.333in; height: 7.5in; aspect-ratio: auto; page-break-after: always; break-after: page; }
   .slide { transform: scale(1); width: 13.333in; height: 7.5in; zoom: 1; } .slide, .slide * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 }
+#ownerForm td select.in { min-width: 140px; } #peopleForm td .in { min-width: 130px; }

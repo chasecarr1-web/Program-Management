@@ -56,7 +56,18 @@
     hist: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
     deck: '<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8"/><path d="M12 16v4"/>',
     info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5"/><path d="M12 8h.01"/>',
+    gear: '<circle cx="12" cy="12" r="3"/><path d="M19 12a7 7 0 0 0-.1-1.3l2-1.5-2-3.4-2.3.9a7 7 0 0 0-2.2-1.3L14 3h-4l-.4 2.4a7 7 0 0 0-2.2 1.3l-2.3-.9-2 3.4 2 1.5a7 7 0 0 0 0 2.6l-2 1.5 2 3.4 2.3-.9a7 7 0 0 0 2.2 1.3L10 21h4l.4-2.4a7 7 0 0 0 2.2-1.3l2.3.9 2-3.4-2-1.5c.1-.4.1-.9.1-1.3Z"/>',
   };
+  function sideFoot(usr) {
+    const opts = () => ['Admin', 'PM', 'Contributor', 'Executive'].map((role) => `<optgroup label="${role === 'PM' ? 'Program managers' : role === 'Admin' ? 'PMO' : role + 's'}">${P.db.people.filter((p) => p.role === role).map((p) => `<option value="${p.id}"${p.id === usr.id ? ' selected' : ''}>${esc(p.name)} · ${esc(p.fn)}</option>`).join('')}</optgroup>`).join('');
+    if (!P.backend.shared) return `<label for="userSel">${P.db.org.real ? 'View as' : 'Demo: view as'}</label><select id="userSel">${opts()}</select><button class="linkbtn" data-act="reset">↺ ${P.db.org.real ? 'Reload data from file' : 'Reset demo data'}</button>`;
+    // shared: you are who SharePoint says you are. The PMO lead may preview other roles.
+    const real = P.viewer || P.person(P.realUserId);
+    return `<label>Signed in</label><div style="color:#fff;font-weight:600">${esc(real.name)}</div><div style="color:#8fa3bf">${esc(real.fn)}</div>` +
+      (P.realRole() === 'Admin' ? `<label for="userSel" style="margin-top:10px">Preview as</label><select id="userSel">${opts()}</select>` : '');
+  }
+  const syncPill = () => { const s = P.sync; return !P.backend.shared || !s ? '' : s.state === 'saving' ? '<span class="pill" id="syncPill">Saving…</span>' : s.state === 'error' ? `<span class="pill late" id="syncPill" data-tip="${esc(s.error)}">Not saved</span>` : '<span class="pill pub" id="syncPill" data-tip="Stored in SharePoint lists on this site">✓ Saved to SharePoint</span>'; };
+  P.onSync = () => { const el = document.getElementById('syncPill'); if (el) el.outerHTML = syncPill(); };
   function shell(route) {
     const usr = P.user(), cur = P.currentPeriod(), per = P.period(P.ui.period);
     const mine = P.progress(cur.id, (r) => r.owner === usr.id && !P.isLive(r.entry)).total;
@@ -80,18 +91,15 @@
           ${link('history', 'hist', 'Reporting History')}
           <div class="sep">Reference</div>
           ${link('about', 'info', 'How it works')}
+          ${usr.role === 'Admin' || P.backend.shared ? link('setup', 'gear', 'Setup') : ''}
         </nav>
-        <div class="side-foot">
-          <label for="userSel">${P.db.org.real ? 'View as' : 'Demo: view as'}</label>
-          <select id="userSel">${['Admin', 'PM', 'Contributor', 'Executive'].map((role) => `<optgroup label="${role === 'PM' ? 'Program managers' : role === 'Admin' ? 'PMO' : role + 's'}">${P.db.people.filter((p) => p.role === role).map((p) => `<option value="${p.id}"${p.id === usr.id ? ' selected' : ''}>${esc(p.name)} · ${esc(p.fn)}</option>`).join('')}</optgroup>`).join('')}</select>
-          <button class="linkbtn" data-act="reset">↺ ${P.db.org.real ? 'Reload data from file' : 'Reset demo data'}</button>
-        </div>
+        <div class="side-foot">${sideFoot(usr)}</div>
       </aside>
       <main>
         <header class="top noprint">
           <button class="menu" data-act="menu" aria-label="Menu">☰</button>
           <div><label for="periodSel">Period</label><select id="periodSel">${P.db.periods.slice().reverse().map((p) => `<option value="${p.id}"${p.id === per.id ? ' selected' : ''}>${u.plabel(p.id)}${p.status !== 'published' ? ' (open)' : ''}</option>`).join('')}</select></div>
-          ${pill}<div class="grow"></div>
+          ${pill}${syncPill()}<div class="grow"></div>
           <button class="bell" data-act="bell" aria-label="Notifications">${H.icon('<path d="M6 8a6 6 0 0 1 12 0c0 7 3 8 3 8H3s3-1 3-8"/><path d="M10 20a2 2 0 0 0 4 0"/>').replace('<svg', '<svg width="17" height="17"')}${notices.length ? `<i>${notices.length}</i>` : ''}</button>
           <div class="who"><span class="avatar">${H.initials(usr.name)}</span><div><b>${esc(usr.name)}</b><span class="muted">${esc(usr.title)}</span></div></div>
           ${P.ui.bell ? `<div class="pop">${notices.map((n) => `<div>${esc(n.text)}<time>${u.dlong(n.at.slice(0, 10))}</time></div>`).join('') || '<div class="muted">No notifications</div>'}</div>` : ''}
@@ -103,12 +111,14 @@
 
   P.render = function () {
     const hash = (location.hash || '#/dashboard').slice(2).split('/'), route = hash[0] || 'dashboard';
+    if (P.gate) { document.getElementById('root').innerHTML = P.gateHTML(); return; }
     if (!P.ui.period || !P.period(P.ui.period)) P.ui.period = P.currentPeriod().id;
     const y = window.scrollY, same = P._route === location.hash;
     document.getElementById('root').innerHTML = shell(route);
     const per = P.period(P.ui.period), v = document.getElementById('view');
     const banner = per.status === 'published' && per.id !== P.currentPeriod().id ? `<div class="banner noprint">You are viewing the published <b>${u.plabel(per.id)}</b> review. It is locked and read-only. <a href="#" data-act="period" data-id="${P.currentPeriod().id}">Return to ${u.plabel(P.currentPeriod().id)}</a></div>` : '';
-    v.innerHTML = banner + (P.views[route] || P.views.dashboard)(...hash.slice(1));
+    const who = !P.backend.shared ? '' : P.viewer ? `<div class="banner noprint" style="background:var(--warn-bg);border-color:#f1d68a;color:var(--warn-ink)">You are signed in as <b>${esc(P.viewer.name)}</b>, who has no role in PMR Central yet, so this is a read-only view. Ask the PMO lead to add your email address under Setup.</div>` : P.userId !== P.realUserId ? `<div class="banner noprint">Previewing as <b>${esc(P.user().name)}</b>. Anything you change is recorded under their name. <a href="#" data-act="preview-off">Stop previewing</a></div>` : '';
+    v.innerHTML = who + banner + (P.views[route] || P.views.dashboard)(...hash.slice(1));
     P._route = location.hash;
     window.scrollTo(0, same ? y : 0);
     P.fitSlides();
@@ -167,14 +177,20 @@
     bell: () => { P.ui.bell = !P.ui.bell; P.render(); },
     reset: () => { if (confirm('Reset the prototype to its original data? Your changes in this browser will be discarded.')) { P.reset(); P.ui.period = null; P.go('#/dashboard'); P.toast('Demo data reset'); } },
     close: () => P.modal(''),
+    'preview-off': () => { P.userId = P.realUserId; P.render(); },
     period: (el) => { P.ui.period = el.dataset.id; P.render(); },
     'item-new': (el) => P.itemDialog(el.dataset.reg),
     'item-open': (el) => P.itemDialog(el.dataset.reg, el.dataset.id),
     'item-save': (el) => { const d = el.closest('.dlg'), reg = d.dataset.reg; const item = P.readForm(d, P.REG[reg].fields); if (d.dataset.id) item.id = d.dataset.id; if (P.run(P.saveItem(reg, item), 'Saved')) P.modal(''); },
     'item-close': (el) => { const d = el.closest('.dlg'); P.closeItem(d.dataset.reg, d.dataset.id); P.modal(''); P.run(null, 'Closed ' + d.dataset.id); },
   };
+  // Load (local: instant; SharePoint: a few requests), then draw. Problems show a retry screen.
+  P.start = function () {
+    P.gate = { type: 'loading' }; P.render();
+    return Promise.resolve().then(() => P.load()).then(() => { if (P.gate && P.gate.type === 'loading') P.gate = null; P.render(); })
+      .catch((e) => { P.gate = { type: 'error', message: e.status === 403 ? 'You do not have access to the PMR lists on this site.' : e.message || String(e) }; P.render(); });
+  };
   P.boot = function () {
-    P.load();
     document.addEventListener('click', (e) => {
       const el = e.target.closest('[data-act]');
       if (el) { e.preventDefault(); const fn = P.act[el.dataset.act]; if (fn) fn(el, e); return; }
@@ -184,7 +200,7 @@
       if (P.ui.bell && !e.target.closest('.pop')) { P.ui.bell = false; P.render(); }
     });
     document.addEventListener('change', (e) => {
-      if (e.target.id === 'userSel') { P.userId = e.target.value; P.save(); P.render(); P.toast('Now viewing as ' + P.user().name + ' (' + P.user().fn + ')'); }
+      if (e.target.id === 'userSel') { P.userId = e.target.value; if (!P.backend.shared) P.save(); P.render(); P.toast('Now viewing as ' + P.user().name + ' (' + P.user().fn + ')'); }
       else if (e.target.id === 'periodSel') { P.ui.period = e.target.value; P.render(); }
       else if (e.target.dataset.filter) { const k = e.target.dataset.filter; P.ui.raid[k] = e.target.type === 'checkbox' ? e.target.checked : e.target.value; P.render(); }
       else if (P.onChange) P.onChange(e);
@@ -199,8 +215,8 @@
       tip.style.left = Math.max(8, x) + 'px'; tip.style.top = (e.clientY + 16 + tip.offsetHeight > window.innerHeight ? e.clientY - tip.offsetHeight - 10 : e.clientY + 16) + 'px';
     });
     document.addEventListener('keydown', (e) => { if (e.key === 'Escape') P.modal(''); });
-    window.addEventListener('hashchange', () => { P.ui.bell = false; P.render(); });
+    window.addEventListener('hashchange', () => { P.ui.bell = false; P.render(); if (P.backend.refresh) P.backend.refresh(); });
     window.addEventListener('resize', P.fitSlides);
-    P.render();
+    return P.start();
   };
 })();
