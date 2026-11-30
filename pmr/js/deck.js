@@ -71,7 +71,7 @@
   const th = (t, o) => ({ text: t, options: Object.assign({ bold: true, color: 'FFFFFF', fill: { color: K.navy2 }, fontSize: 9 }, o || {}) });
   const TB = { border: { type: 'solid', pt: 0.5, color: K.line }, fontFace: 'Segoe UI', fontSize: 10, color: K.ink, valign: 'middle', margin: [3, 5, 3, 5] };
 
-  P.buildPptx = function (pid, Lib) {
+  P.buildPptx = function (pid, Lib, opts) {
     const Pptx = Lib || window.PptxGenJS, pptx = new Pptx(), per = P.period(pid);
     pptx.layout = 'LAYOUT_WIDE'; pptx.title = P.db.org.review + ' ' + u.plabel(pid); pptx.company = P.db.org.name;
     pptx.defineSlideMaster({ title: 'BODY', background: { color: 'FFFFFF' }, objects: [{ rect: { x: 0.4, y: 0.98, w: 12.53, h: 0.035, fill: { color: K.navy } } }, { text: { text: footText(pid), options: { x: 0.4, y: 7.08, w: 11, h: 0.28, fontFace: 'Segoe UI', fontSize: 8, color: '8A96A6' } } }], slideNumber: { x: 12.3, y: 7.08, w: 0.6, h: 0.28, fontFace: 'Segoe UI', fontSize: 8, color: '8A96A6' } });
@@ -80,7 +80,7 @@
     const bullets = (sl, items, x, y, w, h, fs) => sl.addText(items.length ? items.map((t) => ({ text: t, options: { bullet: true, breakLine: true, paraSpaceAfter: 5 } })) : 'None recorded', { x, y, w, h, fontFace: 'Segoe UI', fontSize: fs || 12, color: items.length ? K.ink : K.muted, valign: 'top' });
     const chart = (sl, type, title, labels, series, x, y, w, h, fmt) => { if (!series[0].values.some((v) => v != null)) return; sl.addChart(type, series.map((s) => ({ name: s.name, labels, values: s.values.map((v) => (v == null ? '' : +(+v).toFixed(2))) })), { x, y, w, h, barDir: 'col', chartColors: series.length > 1 ? [K.blue, K.muted] : [K.blue], showTitle: true, title, titleFontSize: 10, titleFontFace: 'Segoe UI', titleColor: K.ink, showLegend: series.length > 1, legendPos: 'b', legendFontSize: 8, catAxisLabelFontSize: 8, valAxisLabelFontSize: 8, valAxisLabelFormatCode: fmt || '#,##0', valGridLine: { color: K.line, size: 0.5 }, catAxisLabelColor: K.muted, valAxisLabelColor: K.muted, lineSize: 2, lineDataSymbolSize: 6, barGapWidthPct: 60 }); };
 
-    P.deckModel(pid).forEach((s) => {
+    P.deckModel(pid, opts).forEach((s) => {
       if (s.type === 'title') {
         const sl = pptx.addSlide(); sl.background = { color: K.navy };
         sl.addText(P.db.org.review, { x: 0.9, y: 2.4, w: 11, h: 1, fontFace: 'Segoe UI', fontSize: 44, bold: true, color: 'FFFFFF' });
@@ -142,6 +142,7 @@
     });
     return pptx;
   };
+  P.DASH_FILE = 'PMR_Dashboard_Latest.pptx';
   P.deckFile = (pid) => 'Monthly_Program_Review_' + pid + (deckState(pid).final ? '' : '_DRAFT') + '.pptx';
 
   // ================================================================ generate screen
@@ -151,12 +152,12 @@
     const notApproved = pr.rows.filter((r) => r.status !== 'approved');
     const opt = (k, l) => `<label><input type="checkbox" data-deck="${k}"${o[k] ? ' checked' : ''}> ${l}</label>`;
     return `<div class="noprint"><div class="head"><div><h1>Generate Review</h1><div class="sub">${u.plabel(pid)} · ${model.length} slides built from approved data · no slide is edited by hand</div></div><div class="grow"></div><div class="btns">
-        <button class="btn" data-act="print">Print / save as PDF</button>${P.backend.upload && P.can.manage() ? `<button class="btn" data-act="deck-save">Save to ${P.backend.name === 'folder' ? 'shared folder' : 'SharePoint'}</button>` : ''}<button class="btn pri" data-act="pptx">⬇ Download PowerPoint</button>
+        <button class="btn" data-act="print">Print / save as PDF</button>${P.backend.upload && P.can.manage() ? `<button class="btn" data-act="deck-save">Save to ${P.backend.name === 'folder' ? 'shared folder' : 'SharePoint'}</button><button class="btn" data-act="deck-dash" data-tip="Writes ${P.DASH_FILE} (summary, stoplight, one slide per program, risks, actions, decisions), replacing the previous one. Show it on a SharePoint page with the File viewer web part.">Update SharePoint dashboard file</button>` : ''}<button class="btn pri" data-act="pptx">⬇ Download PowerPoint</button>
         ${per.status !== 'published' && P.can.publish() ? `<button class="btn good" data-act="publish"${st.final ? '' : ' disabled data-tip="All sections must be approved first"'}>Publish & lock period</button>` : ''}
         ${per.status === 'published' && isCur && P.can.publish() ? '<button class="btn" data-act="open-next">Open next reporting period</button>' : ''}</div></div>
       <div class="grid g3" style="margin-bottom:16px">
         <div class="card"><h2>Readiness</h2><div class="v" style="font-size:24px;font-weight:700">${pr.approved} <span class="muted small">of ${pr.total} sections approved</span></div><div class="bar" style="margin:8px 0"><i class="a" style="width:${(pr.approved / pr.total) * 100}%"></i><i class="s" style="width:${(pr.submitted / pr.total) * 100}%"></i></div>
-          ${per.deckUrl ? `<div class="small" style="margin-bottom:8px">📎 <a href="${esc(per.deckUrl)}" target="_blank" rel="noopener">${esc(per.deckName)}</a></div>` : per.deckName ? `<div class="small" style="margin-bottom:8px">📎 Saved in the shared folder: files/${esc(per.deckName)}</div>` : ''}${per.status === 'published' ? `<span class="pill pub">✓ Published ${u.dlong(per.publishedAt)} by ${H.who(per.publishedBy)}</span>` : st.final ? '<span class="pill pub">✓ Ready to publish</span>' : `<span class="pill late">Draft — slides are watermarked in the footer</span><div class="small muted" style="margin-top:8px">Sections not yet approved show last month’s figures. <a href="#/review">${notApproved.length} to chase</a></div>`}</div>
+          ${P.db.org.dashAt ? `<div class="small muted" style="margin-bottom:8px">Dashboard file last updated ${u.dlong(P.db.org.dashAt.slice(0, 10))} from ${u.plabel(P.db.org.dashPeriod)}</div>` : ''}${per.deckUrl ? `<div class="small" style="margin-bottom:8px">📎 <a href="${esc(per.deckUrl)}" target="_blank" rel="noopener">${esc(per.deckName)}</a></div>` : per.deckName ? `<div class="small" style="margin-bottom:8px">📎 Saved in the shared folder: files/${esc(per.deckName)}</div>` : ''}${per.status === 'published' ? `<span class="pill pub">✓ Published ${u.dlong(per.publishedAt)} by ${H.who(per.publishedBy)}</span>` : st.final ? '<span class="pill pub">✓ Ready to publish</span>' : `<span class="pill late">Draft — slides are watermarked in the footer</span><div class="small muted" style="margin-top:8px">Sections not yet approved show last month’s figures. <a href="#/review">${notApproved.length} to chase</a></div>`}</div>
         <div class="card"><h2>Contents</h2><div class="chk" style="flex-direction:column;gap:8px">${opt('safety', 'Safety moment')}${opt('detail', 'Status & outlook slide per program')}${opt('registers', 'Risks, actions and decisions')}${opt('record', 'Submission & approval record')}</div></div>
         <div class="card"><h2>PMO note <small>optional lead-in on the executive summary</small></h2><textarea class="in" data-per="note" placeholder="Add one sentence of context for leadership"${per.status !== 'published' && P.can.manage() ? '' : ' disabled'}>${esc(per.note || '')}</textarea></div>
       </div></div><div class="slides" id="slides">${P.deckHTML(pid)}</div>`;
@@ -164,6 +165,8 @@
   Object.assign(P.act, {
     print: () => window.print(),
     pptx: () => { if (!window.PptxGenJS) return P.toast('PowerPoint library did not load', true); P.toast('Building PowerPoint…'); P.buildPptx(P.ui.period).writeFile({ fileName: P.deckFile(P.ui.period) }).then(() => P.toast('Downloaded ' + P.deckFile(P.ui.period))).catch((e) => P.toast('Could not build the file: ' + e.message, true)); },
+    // A short deck under a fixed file name. A SharePoint page with the File viewer web part pointed at it always shows the latest.
+    'deck-dash': () => { const pid = P.ui.period; P.toast('Building dashboard file…'); P.buildPptx(pid, null, { safety: false, detail: false, registers: true, record: false }).write({ outputType: 'blob' }).then((b) => P.backend.upload(P.DASH_FILE, b)).then((r) => { P.db.org.dashAt = new Date().toISOString(); P.db.org.dashPeriod = pid; P.db.org = Object.assign({}, P.db.org); P.save(); P.run(null, 'Dashboard file updated: ' + r.name); }).catch((e) => P.toast('Could not save: ' + e.message, true)); },
     'deck-save': () => { const pid = P.ui.period; P.toast('Building and saving…'); P.buildPptx(pid).write({ outputType: 'blob' }).then((b) => P.backend.upload(P.deckFile(pid), b)).then((r) => { P.setPeriod(pid, { deckUrl: r.url, deckName: r.name }); P.run(null, 'Saved to ' + (P.backend.filesLabel || 'the PMR Files library')); }).catch((e) => P.toast('Could not save: ' + e.message, true)); },
     publish: () => { if (confirm('Publish the ' + u.plabel(P.ui.period) + ' review? The period will be locked and kept in history.')) P.run(P.publish(P.ui.period), 'Published and locked'); },
   });

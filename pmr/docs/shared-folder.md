@@ -73,6 +73,26 @@ From then on: open the file, update, submit. Other people's changes appear withi
 - **Export-controlled data:** the folder holds the same information as the review deck. Keep it
   in a library approved for that data, with the same access list.
 
+## Showing it on a SharePoint page (leadership dashboard)
+
+The live application cannot run inside a SharePoint page without the web part. A SharePoint page
+can show a PowerPoint file, though, and that needs no approval:
+
+1. In PMR Central open **Generate Review** and click **Update SharePoint dashboard file**. It
+   writes `PMR_Dashboard_Latest.pptx` into `PMR Data/files`, replacing the previous one. The file
+   holds the executive summary, the stoplight, one slide per program, and the risk, action and
+   decision registers.
+2. Get that file into a SharePoint library:
+   - if `PMR Data` is already inside a SharePoint or Teams library, it is there already;
+   - otherwise upload it once to a library, and each month upload again and choose **Replace**.
+3. On the SharePoint page choose **Edit → + → File viewer**, and pick `PMR_Dashboard_Latest.pptx`.
+   Publish the page.
+
+Because the file name never changes, the page shows the newest version whenever the file is
+replaced, and the page link stays the same. Leadership need only read access to that library.
+Add a **Quick links** tile beside it pointing to the folder that holds `PMR_Central_Team.html`
+for the people who update.
+
 ## Moving to the web part later
 
 Nothing is lost. In **Setup → Export all data**, save the `.json` file, and import it on first run
