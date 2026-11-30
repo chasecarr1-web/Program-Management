@@ -20,10 +20,10 @@
     return s;
   };
   const deckState = (pid) => { const pr = P.progress(pid), per = P.period(pid); return { final: per.status === 'published' || pr.approved === pr.total, pr, per }; };
-  const footText = (pid) => { const st = deckState(pid); return P.db.org.name + ' · Monthly Program Review · ' + u.plabel(pid) + ' · ' + (st.per.status === 'published' ? 'Published ' + u.dlong(st.per.publishedAt) : st.final ? 'All sections approved' : 'DRAFT — ' + (st.pr.total - st.pr.approved) + ' of ' + st.pr.total + ' sections not yet approved'); };
+  const footText = (pid) => { const st = deckState(pid); return (P.db.org.marking ? P.db.org.marking + ' · ' : '') + P.db.org.name + ' · Monthly Program Review · ' + u.plabel(pid) + ' · ' + (st.per.status === 'published' ? 'Published ' + u.dlong(st.per.publishedAt) : st.final ? 'All sections approved' : 'DRAFT — ' + (st.pr.total - st.pr.approved) + ' of ' + st.pr.total + ' sections not yet approved'); };
   const topRisks = (pid, prog, n) => P.risks(pid, prog).filter((r) => r.type === 'Risk').sort((a, b) => P.score(b) - P.score(a)).slice(0, n);
   const clip = (s, n) => { s = String(s || ''); return s.length > n ? s.slice(0, n - 1).trimEnd() + '…' : s; };
-  const actionList = (pid) => { const d = P.asOf(pid); return P.actions(pid).filter((a) => P.overdue(a, d) || u.days(d, a.due) <= 30).sort((a, b) => (a.due < b.due ? -1 : 1)).slice(0, 13); };
+  const actionList = (pid) => { const d = P.asOf(pid); return P.actions(pid).filter((a) => a.due && (P.overdue(a, d) || u.days(d, a.due) <= 30)).sort((a, b) => (a.due < b.due ? -1 : 1)).slice(0, 13); };
   const approvals = (pid) => P.db.programs.map((p) => { const pr = P.progress(pid, (r) => r.prog === p.id); const last = pr.rows.map((r) => r.entry.approvedAt || r.entry.at || '').sort().pop(); return { p, pr, last: last ? last.slice(0, 10) : null }; });
 
   // ================================================================ HTML slides

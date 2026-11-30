@@ -10,3 +10,4 @@ dist/
 # Program review material: real decks, assessments of them and generated output stay local.
 *.pptx
 *.local.md
+pmr/data/*.local.js

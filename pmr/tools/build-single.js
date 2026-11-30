@@ -11,9 +11,11 @@ const fs = require('fs');
 const path = require('path');
 const root = path.resolve(__dirname, '..');
 const i = process.argv.indexOf('--out');
-const out = path.resolve(process.cwd(), i > 0 ? process.argv[i + 1] : path.join(root, '..', 'dist', 'PMR_Central.html'));
+const out = path.resolve(process.cwd(), i > 0 ? process.argv[i + 1] : path.join(root, '..', 'dist', process.argv.includes('--company') ? 'PMR_Central_COMPANY_CONFIDENTIAL.html' : 'PMR_Central.html'));
 const read = (p) => fs.readFileSync(path.join(root, p), 'utf8');
+const company = process.argv.includes('--company'); // inline the git-ignored data/company.local.js
 let html = read('index.html');
+if (company) html = html.replace('<script src="js/store.js"></script>', '<script src="data/company.local.js"></script>\n  <script src="js/store.js"></script>');
 html = html.replace('<link rel="stylesheet" href="css/app.css" />', () => '<style>\n' + read('css/app.css') + '\n</style>');
 html = html.replace(/<script src="([^"]+)"><\/script>/g, (m, src) => '<script>\n' + read(src).replace(/<\/script/gi, '<\\/script') + '\n</script>');
 fs.mkdirSync(path.dirname(out), { recursive: true });

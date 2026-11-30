@@ -68,6 +68,7 @@
       fields: [
         { k: 'linesDue', label: 'Customer lines due this month', type: 'num', m: true, req: true },
         { k: 'linesOnTime', label: 'Lines delivered on time', type: 'num', m: true, req: true },
+        { k: 'otdPct', label: 'On-time delivery % from customer scorecard', type: 'pct', m: true, help: 'Only when line counts are not available.' },
         { k: 'delinqUnits', label: 'Delinquent units (end of month)', type: 'num' },
         { k: 'delinqValue', label: 'Delinquent value', type: 'money' },
         { k: 'recovery', label: 'Recovery date / plan', type: 'text' },
@@ -192,6 +193,12 @@
     const out = { salesAct: 0, salesBud: 0, qtyAct: 0, qtyBud: 0, gmW: 0, gmBudW: 0, hrs: [], mat: [], n: 0 };
     P.db.periods.filter((p) => p.id.slice(0, 4) === yr && p.id <= pid).forEach((p) => {
       const f = P.eff(prog, p.id, 'financials'), d = P.eff(prog, p.id, 'delivery'), s = P.eff(prog, p.id, 'supply');
+      const b = f.data.ytd; // opening balance loaded with history: cumulative through this month
+      if (b) {
+        Object.assign(out, { n: b.months || 1, salesAct: b.salesAct || 0, salesBud: b.salesBud || 0, qtyAct: b.qtyAct || 0, qtyBud: b.qtyBud || 0, gmW: (b.gmAct || 0) * (b.salesAct || 0), gmBudW: (b.gmBud || 0) * (b.salesBud || 0) });
+        out.hrs = u.nil(b.hrsAvg) ? [] : Array(out.n).fill(b.hrsAvg); out.mat = u.nil(b.matAvg) ? [] : Array(out.n).fill(b.matAvg);
+        return;
+      }
       if (!f.stale && !u.nil(f.data.salesAct)) {
         out.n++;
         out.salesAct += f.data.salesAct; out.salesBud += f.data.salesBud || 0;
@@ -218,11 +225,15 @@
       return { id: p.id, label: u.pshort(p.id), v: u.nil(v) || !isFinite(v) ? null : v };
     });
   };
-  P.otdOf = (d) => (d.linesDue > 0 ? (d.linesOnTime / d.linesDue) * 100 : null);
+  P.otdOf = (d) => (d.linesDue > 0 ? (d.linesOnTime / d.linesDue) * 100 : u.nil(d.otdPct) ? null : d.otdPct);
 
   // ------------------------------------------------------------------ health roll-up
   P.health = function (prog, pid, overlay) {
     const R = P.RULES, E = (k) => P.eff(prog, pid, k, overlay);
+    if ((P.period(pid) || {}).partial) { // months loaded as trend history only: not enough to rate
+      const dims = {}; P.DIMS.forEach((d) => (dims[d.key] = { rag: 'N', reason: 'Trend history only', stale: false }));
+      return { dims, auto: 'N', rag: 'N', override: false, reason: 'Trend history only; not rated', stale: false };
+    }
     const f = E('financials'), d = E('delivery'), q = E('quality'), s = E('supply'), g = E('engineering'), sm = E('summary');
     const dims = {};
     const set = (k, rag, reason, stale) => (dims[k] = { rag, reason: reason || 'No data submitted yet', stale: !!stale && rag !== 'N' });
@@ -245,7 +256,7 @@
       const late = ms.filter((m) => m.slip > 0).length;
       const r = worst(band(otd, R.otd, false), msRag === 'G' ? 'N' : msRag, otd == null && msRag === 'G' ? 'G' : 'N');
       const bits = [];
-      if (otd != null) bits.push('OTD ' + u.pct(otd, 0) + ' (' + d.data.linesOnTime + ' of ' + d.data.linesDue + ' lines)');
+      if (otd != null) bits.push('OTD ' + u.pct(otd, 0) + (d.data.linesDue > 0 ? ' (' + d.data.linesOnTime + ' of ' + d.data.linesDue + ' lines)' : ' (customer scorecard)'));
       if (d.data.delinqUnits > 0) bits.push(d.data.delinqUnits + ' units delinquent');
       if (ms.length) bits.push(late ? late + ' milestone' + (late > 1 ? 's' : '') + ' behind baseline' : 'milestones on plan');
       set('del', r, bits.join('; '), d.stale);
@@ -341,8 +352,11 @@
       if (hp && ORDER[h.rag] > ORDER[hp.rag] && hp.rag !== 'N') add(h.rag === 'R' ? 3 : 2, pg.id, 'Overall health moved ' + P.RAG[hp.rag].label + ' → ' + P.RAG[h.rag].label + '. ' + h.reason + '.', 'Health');
       P.DIMS.forEach((dm) => {
         const a = h.dims[dm.key], b = hp && hp.dims[dm.key];
-        if (a.rag === 'R' && b && b.rag !== 'R' && !a.stale) add(3, pg.id, dm.label + ' turned Red: ' + a.reason + '.', dm.label);
+        if (a.rag === 'R' && b && (b.rag === 'G' || b.rag === 'Y') && !a.stale) add(3, pg.id, dm.label + ' turned Red: ' + a.reason + '.', dm.label);
       });
+      const first = !hp || hp.rag === 'N'; // no rated prior month to compare with: flag the standing position instead of the movement
+      if (first && h.rag === 'R') add(3, pg.id, 'Overall Red. ' + h.reason + ': ' + P.DIMS.filter((x) => h.dims[x.key].rag === 'R').slice(0, 2).map((x) => h.dims[x.key].reason).join('; ') + '.', 'Health');
+      if (first) P.risks(pid, pg.id).filter((r) => r.type === 'Risk' && r.programs[0] === pg.id && P.riskRag(r) === 'R').forEach((r) => add(2, pg.id, 'High risk: ' + r.title + ' (score ' + P.score(r) + ').', 'Risk'));
       if (h.override) add(2, pg.id, 'Health is a PM override of the calculated status. ' + h.reason + '.', 'Health');
       P.risks(pid, pg.id).filter((r) => r.type === 'Risk' && r.programs[0] === pg.id).forEach((r) => {
         const isNew = prev && r.created > P.asOf(prev) && P.period(prev).status === 'published';
@@ -400,7 +414,7 @@
     });
     const bullets = [];
     bullets.push('Portfolio health: ' + pf.cnt.G + ' Green, ' + pf.cnt.Y + ' Yellow, ' + pf.cnt.R + ' Red across ' + n + ' programs' +
-      (moved.down.length ? '. Declined: ' + moved.down.join(', ') : '') + (moved.up.length ? '. Improved: ' + moved.up.join(', ') : '') + (!moved.up.length && !moved.down.length && prev ? '. No change in overall status from ' + u.plabel(prev) : '') + '.');
+      (moved.down.length ? '. Declined: ' + moved.down.join(', ') : '') + (moved.up.length ? '. Improved: ' + moved.up.join(', ') : '') + (!moved.up.length && !moved.down.length && prev && !P.period(prev).partial ? '. No change in overall status from ' + u.plabel(prev) : '') + '.');
     if (pf.sb) bullets.push('Sales ' + u.money(pf.sa) + ' for the month against ' + u.money(pf.sb) + ' budget (' + u.pct((pf.sa / pf.sb) * 100, 0) + '); year to date ' + u.money(pf.ya) + ' vs ' + u.money(pf.yb) + ' (' + u.pct((pf.ya / pf.yb) * 100, 0) + ').');
     if (pf.otd != null) {
       const low = pf.hs.map(({ p }) => ({ p, o: P.otdOf(P.eff(p.id, pid, 'delivery').data) })).filter((x) => x.o != null && x.o < P.RULES.otd[1]).sort((a, b) => a.o - b.o);

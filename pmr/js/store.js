@@ -8,14 +8,16 @@
   const u = P.u, KEY = 'pmr-central.v1';
   const ls = () => { try { return window.localStorage; } catch (e) { return null; } };
 
-  P.save = function () { try { const s = ls(); if (s) s.setItem(KEY, JSON.stringify({ db: P.db, user: P.userId })); } catch (e) { /* storage unavailable: session only */ } };
+  // P.COMPANY (optional, from a git-ignored data/*.local.js) replaces the demo data with a real dataset
+  const key = () => KEY + (P.COMPANY ? '.' + P.COMPANY.id : ''), fresh = () => (P.COMPANY ? P.COMPANY.build() : P.seed());
+  P.save = function () { try { const s = ls(); if (s) s.setItem(key(), JSON.stringify({ db: P.db, user: P.userId })); } catch (e) { /* storage unavailable: session only */ } };
   P.load = function () {
     let raw = null;
-    try { const s = ls(); raw = s && s.getItem(KEY); } catch (e) { raw = null; }
+    try { const s = ls(); raw = s && s.getItem(key()); } catch (e) { raw = null; }
     if (raw) { try { const o = JSON.parse(raw); if (o.db && o.db.v === 1) { P.db = o.db; P.userId = o.user || 'me'; return; } } catch (e) { /* fall through to seed */ } }
-    P.seed(); P.userId = 'me'; P.save();
+    fresh(); P.userId = 'me'; P.save();
   };
-  P.reset = function () { P.seed(); P.userId = 'me'; P.save(); };
+  P.reset = function () { fresh(); P.userId = 'me'; P.save(); };
   P.user = () => P.person(P.userId);
   const log = (text) => P.db.audit.unshift({ at: new Date().toISOString(), by: P.userId, text });
   const notify = (to, text) => P.db.notices.unshift({ at: new Date().toISOString(), to, text });

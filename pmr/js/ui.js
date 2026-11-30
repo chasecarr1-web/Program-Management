@@ -82,9 +82,9 @@
           ${link('about', 'info', 'How it works')}
         </nav>
         <div class="side-foot">
-          <label for="userSel">Demo: view as</label>
+          <label for="userSel">${P.db.org.real ? 'View as' : 'Demo: view as'}</label>
           <select id="userSel">${['Admin', 'PM', 'Contributor', 'Executive'].map((role) => `<optgroup label="${role === 'PM' ? 'Program managers' : role === 'Admin' ? 'PMO' : role + 's'}">${P.db.people.filter((p) => p.role === role).map((p) => `<option value="${p.id}"${p.id === usr.id ? ' selected' : ''}>${esc(p.name)} · ${esc(p.fn)}</option>`).join('')}</optgroup>`).join('')}</select>
-          <button class="linkbtn" data-act="reset">↺ Reset demo data</button>
+          <button class="linkbtn" data-act="reset">↺ ${P.db.org.real ? 'Reload data from file' : 'Reset demo data'}</button>
         </div>
       </aside>
       <main>
@@ -165,7 +165,7 @@
   P.act = {
     menu: () => document.getElementById('app').classList.toggle('nav-open'),
     bell: () => { P.ui.bell = !P.ui.bell; P.render(); },
-    reset: () => { if (confirm('Reset the prototype to its original demo data? Your changes in this browser will be discarded.')) { P.reset(); P.ui.period = null; P.go('#/dashboard'); P.toast('Demo data reset'); } },
+    reset: () => { if (confirm('Reset the prototype to its original data? Your changes in this browser will be discarded.')) { P.reset(); P.ui.period = null; P.go('#/dashboard'); P.toast('Demo data reset'); } },
     close: () => P.modal(''),
     period: (el) => { P.ui.period = el.dataset.id; P.render(); },
     'item-new': (el) => P.itemDialog(el.dataset.reg),

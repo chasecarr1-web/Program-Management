@@ -61,7 +61,7 @@
     const pending = (k) => (E(k).stale && P.period(pid).status !== 'published' ? ' <span class="tag">last month — update pending</span>' : '');
     const note = (title, k, text) => (text ? `<div class="note"><h3>${title} · ${H.who(pg.owners[k])}${pending(k)}</h3>${esc(text)}</div>` : '');
     const list = (a) => (a && a.length ? `<ul class="bul">${a.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : '<div class="muted small">None recorded</div>');
-    const changes = P.SECTIONS.flatMap((s) => (P.isLive(P.entry(pid, id, s.key)) ? P.diff(id, pid, s.key).filter((c) => c.changed && ['money', 'pct', 'num', 'select'].includes(c.f.type)).map((c) => ({ s, c })) : []));
+    const changes = prev && P.period(prev).partial ? [] : P.SECTIONS.flatMap((s) => (P.isLive(P.entry(pid, id, s.key)) ? P.diff(id, pid, s.key).filter((c) => c.changed && ['money', 'pct', 'num', 'select'].includes(c.f.type)).map((c) => ({ s, c })) : []));
     return head(`<a class="muted" href="#/dashboard">Portfolio</a> / ${esc(pg.name)}`, `${esc(pg.customer)} · ${esc(pg.type)} program · Program manager ${H.who(pg.pm)}`, `${H.rag(h.rag, { big: true, tip: h.reason })}${H.trend(h.rag, hp && hp.rag)}`) +
       `<div class="card" style="margin-bottom:16px"><b>${esc((!sm.stale && sm.data.headline) || 'Headline for ' + u.plabel(pid) + ' not submitted yet.')}</b><div class="muted small" style="margin-top:4px">Overall ${P.RAG[h.rag].label}: ${esc(h.reason)}</div></div>
       <div class="dimstrip">${P.DIMS.map((d) => `<div class="dim d-${h.dims[d.key].rag}"><h3>${d.label}${H.rag(h.dims[d.key].rag, { short: true, stale: h.dims[d.key].stale, tip: h.dims[d.key].reason })}</h3><p>${esc(h.dims[d.key].reason)}</p></div>`).join('')}</div>
@@ -227,6 +227,7 @@
         ${row('Risk', 'Highest open risk score (probability × impact, 1–4 each)', `≥ ${R.risk[0]}`, `≥ ${R.risk[1]}`)}
         ${row('Overall', 'Roll-up of the seven dimensions', 'Any red, or three or more yellow', 'Three or more red')}</tbody></table></div>
         <p class="small muted">A program manager may override the overall status, but must give a rationale, and the override is flagged on the dashboard and in the deck.</p></div>
-      <div class="card"><h2>About this prototype</h2><p>This is a standalone demonstration. All programs, people and numbers are fictional, and data is stored only in this browser. The <i>view as</i> switch in the sidebar stands in for sign-in so you can walk the process as each role. The documentation alongside the prototype describes what is needed to connect it to a shared database, company sign-in and document storage.</p></div>`;
+      ${P.db.org.notes ? `<div class="card" style="margin-bottom:16px"><h2>About the loaded data <small>${esc(P.db.org.marking || '')}</small></h2><ul class="bul">${P.db.org.notes.map((n) => `<li>${esc(n)}</li>`).join('')}</ul></div>` : ''}
+      <div class="card"><h2>About this prototype</h2><p>${P.db.org.real ? 'This copy holds company data loaded from the review deck. It is stored only in this browser and in this file; keep the file on company storage. ' : ''}This is a standalone demonstration. ${P.db.org.real ? 'Data' : 'All programs, people and numbers are fictional, and data'} is stored only in this browser. The <i>view as</i> switch in the sidebar stands in for sign-in so you can walk the process as each role. The documentation alongside the prototype describes what is needed to connect it to a shared database, company sign-in and document storage.</p></div>`;
   };
 })();
