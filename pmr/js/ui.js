@@ -62,11 +62,11 @@
     const opts = () => ['Admin', 'PM', 'Contributor', 'Executive'].map((role) => `<optgroup label="${role === 'PM' ? 'Program managers' : role === 'Admin' ? 'PMO' : role + 's'}">${P.db.people.filter((p) => p.role === role).map((p) => `<option value="${p.id}"${p.id === usr.id ? ' selected' : ''}>${esc(p.name)} · ${esc(p.fn)}</option>`).join('')}</optgroup>`).join('');
     if (!P.backend.shared) return `<label for="userSel">${P.db.org.real ? 'View as' : 'Demo: view as'}</label><select id="userSel">${opts()}</select><button class="linkbtn" data-act="reset">↺ ${P.db.org.real ? 'Reload data from file' : 'Reset demo data'}</button>`;
     // shared: you are who SharePoint says you are. The PMO lead may preview other roles.
-    const real = P.viewer || P.person(P.realUserId);
-    return `<label>Signed in</label><div style="color:#fff;font-weight:600">${esc(real.name)}</div><div style="color:#8fa3bf">${esc(real.fn)}</div>` +
+    const real = P.viewer || P.person(P.realUserId), folder = P.backend.name === 'folder';
+    return `<label>${folder ? 'You are' : 'Signed in'}</label><div style="color:#fff;font-weight:600">${esc(real.name)}</div><div style="color:#8fa3bf">${esc(real.fn)}</div>${folder ? '<button class="linkbtn" data-act="whoami-change">Not you? Change</button>' : ''}` +
       (P.realRole() === 'Admin' ? `<label for="userSel" style="margin-top:10px">Preview as</label><select id="userSel">${opts()}</select>` : '');
   }
-  const syncPill = () => { const s = P.sync; return !P.backend.shared || !s ? '' : s.state === 'saving' ? '<span class="pill" id="syncPill">Saving…</span>' : s.state === 'error' ? `<span class="pill late" id="syncPill" data-tip="${esc(s.error)}">Not saved</span>` : '<span class="pill pub" id="syncPill" data-tip="Stored in SharePoint lists on this site">✓ Saved to SharePoint</span>'; };
+  const syncPill = () => { const s = P.sync; return !P.backend.shared || !s ? '' : s.state === 'saving' ? '<span class="pill" id="syncPill">Saving…</span>' : s.state === 'error' ? `<span class="pill late" id="syncPill" data-tip="${esc(s.error)}">Not saved</span>` : `<span class="pill pub" id="syncPill" data-tip="${P.backend.name === 'folder' ? 'Stored as files in the shared folder; OneDrive carries changes to everyone else' : 'Stored in SharePoint lists on this site'}">✓ ${P.backend.savedLabel || 'Saved to SharePoint'}</span>`; };
   P.onSync = () => { const el = document.getElementById('syncPill'); if (el) el.outerHTML = syncPill(); };
   function shell(route) {
     const usr = P.user(), cur = P.currentPeriod(), per = P.period(P.ui.period);
@@ -118,7 +118,8 @@
     const per = P.period(P.ui.period), v = document.getElementById('view');
     const banner = per.status === 'published' && per.id !== P.currentPeriod().id ? `<div class="banner noprint">You are viewing the published <b>${u.plabel(per.id)}</b> review. It is locked and read-only. <a href="#" data-act="period" data-id="${P.currentPeriod().id}">Return to ${u.plabel(P.currentPeriod().id)}</a></div>` : '';
     const who = !P.backend.shared ? '' : P.viewer ? `<div class="banner noprint" style="background:var(--warn-bg);border-color:#f1d68a;color:var(--warn-ink)">You are signed in as <b>${esc(P.viewer.name)}</b>, who has no role in PMR Central yet, so this is a read-only view. Ask the PMO lead to add your email address under Setup.</div>` : P.userId !== P.realUserId ? `<div class="banner noprint">Previewing as <b>${esc(P.user().name)}</b>. Anything you change is recorded under their name. <a href="#" data-act="preview-off">Stop previewing</a></div>` : '';
-    v.innerHTML = who + banner + (P.views[route] || P.views.dashboard)(...hash.slice(1));
+    const stray = P.backend.name === 'folder' && P.strays && P.strays.length ? `<div class="banner noprint" style="background:var(--warn-bg);border-color:#f1d68a;color:var(--warn-ink)"><b>${P.strays.length} unexpected file${P.strays.length === 1 ? '' : 's'} in the shared folder.</b> This usually means OneDrive kept two versions of the same update. Open the folder, compare, and delete the copy you do not need: ${P.strays.slice(0, 4).map(esc).join(', ')}</div>` : '';
+    v.innerHTML = who + stray + banner + (P.views[route] || P.views.dashboard)(...hash.slice(1));
     P._route = location.hash;
     window.scrollTo(0, same ? y : 0);
     P.fitSlides();

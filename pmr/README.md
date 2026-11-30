@@ -46,7 +46,19 @@ Use **Demo: view as** in the sidebar to change role.
 | How it works | The cycle, section ownership and the status rules |
 | Setup | People and roles, section ownership, add a program, export or import all data |
 
-## SharePoint (Microsoft 365) version
+## Sharing with a team
+
+Two ways to make it multi-user, same screens and workflow in both:
+
+| Route | Needs | Guide |
+|---|---|---|
+| **Shared folder** | Nothing installed: a SharePoint library synced with OneDrive, and Edge or Chrome | [`docs/shared-folder.md`](docs/shared-folder.md) |
+| **SharePoint web part** | A SharePoint admin to add the package to the app catalog | [`sharepoint/README.md`](sharepoint/README.md) |
+
+Start with the shared folder if the app catalog is not available; export the data and import it
+into the web part later.
+
+## SharePoint (Microsoft 365) web part
 
 [`sharepoint/`](sharepoint/README.md) packages the same application as a SharePoint Framework web
 part. Data is stored in SharePoint lists on the site, people sign in with their Microsoft 365

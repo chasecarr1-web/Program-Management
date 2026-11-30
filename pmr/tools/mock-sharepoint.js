@@ -46,6 +46,10 @@ function route(req, res, p, q, body, raw) {
       const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8').replace('<script src="js/store.js"></script>', '<script>window.PMR_SP = { siteUrl: location.origin, pollSeconds: ' + (+q.get('poll') || 3) + ' };</script>\n  <script src="js/store.js"></script>');
       return send(res, 200, html, headers);
     }
+    if (p === '/team') { // shared-folder mode, using the browser's private file system in place of a OneDrive-synced folder
+      const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8').replace('<script src="js/store.js"></script>', '<script>window.PMR_FOLDER = { required: true, test: ' + JSON.stringify(q.get('dir') || true) + ', me: ' + JSON.stringify(q.get('me')) + ', pollSeconds: ' + (+q.get('poll') || 2) + ' };</script>\n  <script src="js/store.js"></script>');
+      return send(res, 200, html, { 'Content-Type': 'text/html' });
+    }
     if (p === '/webpart') { // the packed web part inside a page with its own (hostile) styles, like a SharePoint page
       const headers = { 'Content-Type': 'text/html' };
       if (q.get('user')) headers['Set-Cookie'] = ['mu=' + encodeURIComponent(q.get('user')) + '; Path=/', 'mn=' + encodeURIComponent(q.get('name') || q.get('user')) + '; Path=/', 'mo=1; Path=/'];

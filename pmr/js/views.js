@@ -128,7 +128,7 @@
       `<div class="form"><div class="card">${fields}
         ${canEdit ? `<div class="sticky noprint">${!sec.actuals ? '<button class="btn" data-act="nochange-here" data-tip="Carry last month forward unchanged and submit">No change since last month</button>' : ''}<span class="grow"></span><span class="muted small" id="savehint">${e.at ? 'Last saved ' + u.dshort(e.at.slice(0, 10)) : 'Nothing saved yet'}</span><button class="btn" data-act="save">Save draft</button><button class="btn pri" data-act="submit">Submit${P.program(prog).pm === P.userId || P.user().role === 'Admin' ? '' : ' to ' + esc(P.person(pg.pm).name.split(' ')[0])}</button></div>` : ''}</div>
       <div class="stack"><div class="card"><h2>Status preview <small>updates as you type</small></h2><div id="preview">${preview(prog, pid, key, e.data)}</div><div class="small muted">Status is calculated by the same rules for every program. See “How it works”.</div></div>
-        <div class="card"><h2>Supporting files</h2>${att || '<div class="muted small">No files attached.</div>'}${canEdit ? '<label class="btn sm" style="margin-top:8px">📎 Attach file<input type="file" id="attach" hidden></label><div class="small muted" style="margin-top:6px">' + (P.backend.upload ? 'Files are saved to the PMR Files library on this site.' : 'Standalone copy stores the file name only. The SharePoint version saves the file to the site library and links it here.') + '</div>' : ''}</div>
+        <div class="card"><h2>Supporting files</h2>${att || '<div class="muted small">No files attached.</div>'}${canEdit ? '<label class="btn sm" style="margin-top:8px">📎 Attach file<input type="file" id="attach" hidden></label><div class="small muted" style="margin-top:6px">' + (P.backend.upload ? 'Files are saved to ' + (P.backend.filesLabel || 'the PMR Files library on this site') + '.' : 'Standalone copy stores the file name only. The SharePoint version saves the file to the site library and links it here.') + '</div>' : ''}</div>
         <div class="card"><h2>Who and when</h2><dl class="kv"><dt>Owner</dt><dd>${esc(owner.name)}</dd><dt>Reviewer</dt><dd>${H.who(pg.pm)}</dd><dt>Last update</dt><dd>${e.by ? H.who(e.by) + ' · ' + u.dlong(e.at.slice(0, 10)) : 'Carried forward, not yet touched'}</dd><dt>Due</dt><dd>${u.dlong(per.due)}</dd></dl></div></div></div></div>`;
   };
   const ctx = () => { const f = document.getElementById('secform'); return { prog: f.dataset.prog, key: f.dataset.key, pid: P.ui.period, data: P.readForm(f, P.SEC[f.dataset.key].fields) }; };
@@ -158,7 +158,7 @@
       P.saveSection(c.pid, c.prog, c.key, c.data, false);
       if (!P.backend.upload) { P.attach(c.pid, c.prog, c.key, f); P.run(null, 'File attached'); return; }
       P.toast('Uploading ' + f.name + '…');
-      P.backend.upload(c.pid + '_' + P.program(c.prog).short + '_' + P.SEC[c.key].title + '_' + f.name, f).then((r) => { P.attach(c.pid, c.prog, c.key, f, r.url); P.run(null, 'Saved to the PMR Files library'); }).catch((err) => P.toast('Upload failed: ' + err.message, true));
+      P.backend.upload(c.pid + '_' + P.program(c.prog).short + '_' + P.SEC[c.key].title + '_' + f.name, f).then((r) => { P.attach(c.pid, c.prog, c.key, f, r.url); P.run(null, 'Saved to ' + (P.backend.filesLabel || 'the PMR Files library')); }).catch((err) => P.toast('Upload failed: ' + err.message, true));
     }
     else if (e.target.dataset.per) { P.setPeriod(P.ui.period, { [e.target.dataset.per]: e.target.value }); P.render(); }
     else P.onInput(e);

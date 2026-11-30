@@ -218,7 +218,7 @@
       done('Updated ' + R.one.toLowerCase() + ' ' + item.id);
     } else {
       const n = list.reduce((a, x) => Math.max(a, +x.id.split('-')[1] || 0), 0) + 1;
-      list.push(Object.assign({}, item, { id: R.prefix + '-' + n, created: T, closed: closedNow ? T : null }));
+      list.push(Object.assign({}, item, { id: R.prefix + '-' + n, uid: R.prefix + '-' + Math.random().toString(36).slice(2, 10), created: T, closed: closedNow ? T : null }));
       done('Added ' + R.one.toLowerCase() + ': ' + (item.title || item.name));
     }
     return { ok: true };

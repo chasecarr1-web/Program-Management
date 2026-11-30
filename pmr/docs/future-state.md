@@ -103,6 +103,13 @@ The prototype is single-user. Three things must be added for real multi-user use
 | Notifications | Email or chat messages and a due-date schedule | `notify()` in `store.js` |
 | Source-system feeds (later) | Finance, delivery and quality actuals loaded automatically | Pre-fill section entries before the owner reviews them |
 
+### If nothing can be installed yet
+
+`js/backend-folder.js` stores the same records as small files in a folder the user picks. Kept in
+a SharePoint library that the team syncs with OneDrive, it gives shared multi-user operation with
+no deployment at all. See [`shared-folder.md`](shared-folder.md). It is the interim step before
+the web part below.
+
 ### Two ways to build it
 
 Option A is now implemented in [`pmr/sharepoint`](../sharepoint/README.md): a SharePoint Framework web
