@@ -1,5 +1,8 @@
 # ECM Command Center — Aerospace Engineering Change Management
 
+> Also in this repository: [`pmr/`](pmr/README.md), **PMR Central**, a prototype that replaces the
+> manually assembled Monthly Program Review PowerPoint with a shared, role-based reporting workspace.
+
 A single-page command center for tracking engineering changes (ECR, ECO, ECN, deviation, waiver)
 across multiple aerospace programs, from identification to closure. It's built for program
 managers, engineering managers, design, stress, test, quality, manufacturing, supply chain,
